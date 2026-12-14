@@ -18,22 +18,11 @@ We asked three questions:
 
 ## My contribution
 
-I’m **Mariam A. Mohamed**, a co-author of the preprint. My work focused on upstream RNA-seq processing and read alignment using Bash and STAR. The analyses and findings below describe our team's work.
+I’m **Mariam A. Mohamed**, a co-author of the preprint. I worked on upstream RNA-seq processing and aligned paired-end reads to the human genome with STAR. My Bash workflow matched read pairs by sample ID, ran two alignments in parallel and saved a separate log for each sample. The resulting coordinate-sorted BAM files were the input for gene-level counting.
 
-This study began as the final project of my HackBio NGS internship, in collaboration with our mentor and fellow interns. HackBio provided computing resources and technical support.
+[Explore my alignment workflow](alignment_workflow.md) · [View the Bash script](scripts/Mapping.sh) · [Troubleshooting and safe retries](alignment_workflow.md#troubleshooting)
 
-### Original alignment code
-
-| File | Role |
-| --- | --- |
-| [Mapping.sh](scripts/Mapping.sh) | Align trimmed paired-end reads with STAR in batches of two samples and write coordinate-sorted BAM files. |
-| [redo_mapping.sh](scripts/redo_mapping.sh) | Retry selected samples from a list of failed alignments. |
-| [Alignment workflow](alignment_workflow.md) | Document reference preparation, indexing, checks for empty BAM files and the recovery process. |
-
-> [!WARNING]
-> The two Bash scripts are archival copies from the [original project](https://github.com/Mariam000v/hackbio_internship2025_NGS/tree/5420aeb9b6543e9ce7158e35bbd53e8e1742becd/Final%20Project). The retry script can delete outputs and logs. Use the [updated workflow](alignment_workflow.md) for input checks and a retry procedure that preserves previous files.
->
-> The original batch script can report success after a failed job. In the retry script, `((N++))` can trigger an early exit under `set -e` on the first iteration. Check individual STAR logs and outputs before drawing conclusions.
+This study began as the final project of my HackBio NGS internship, in collaboration with our mentor and fellow interns. HackBio provided computing resources and technical support. The findings below describe our team’s work.
 
 ## Study design
 
