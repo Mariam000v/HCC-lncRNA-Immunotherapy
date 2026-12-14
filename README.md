@@ -22,6 +22,19 @@ I’m **Mariam A. Mohamed**, a co-author of the preprint. My work focused on ups
 
 This study began as the final project of my HackBio NGS internship, in collaboration with our mentor and fellow interns. HackBio provided computing resources and technical support.
 
+### Original alignment code
+
+| File | Role |
+| --- | --- |
+| [Mapping.sh](scripts/Mapping.sh) | Align trimmed paired-end reads with STAR in batches of two samples and write coordinate-sorted BAM files. |
+| [redo_mapping.sh](scripts/redo_mapping.sh) | Retry selected samples from a list of failed alignments. |
+| [Alignment workflow](alignment_workflow.md) | Document reference preparation, indexing, checks for empty BAM files and the recovery process. |
+
+> [!WARNING]
+> These are archival copies from the [original project](https://github.com/Mariam000v/hackbio_internship2025_NGS/tree/5420aeb9b6543e9ce7158e35bbd53e8e1742becd/Final%20Project). Review before running. The retry script and workflow include deletion commands that can remove outputs and logs. The scripts assume specific local paths. The workflow refers to `mapping.sh` in lowercase, while the file is named `Mapping.sh`.
+>
+> The original batch script can report success after a failed job. In the retry script, `((N++))` can trigger an early exit under `set -e` on the first iteration. Check individual STAR logs and outputs before drawing conclusions.
+
 ## Study design
 
 | Feature | Details |
@@ -79,7 +92,7 @@ The team compared lncRNAs that increased in responders with expression in TCGA-L
 
 ## Materials and citation
 
-This repository documents the study and my contribution. It includes the preprint and its two figures. Analysis scripts, raw reads and supplementary tables are not bundled here. The original study data are linked above. The [preprint page](https://www.researchsquare.com/article/rs-10483008/v1) lists the supplementary workbook.
+This repository documents the study and my contribution. It includes the preprint and its two figures. The scripts cover read alignment only. Downstream analysis code, raw reads and supplementary tables are not bundled here. The original study data are linked above. The [preprint page](https://www.researchsquare.com/article/rs-10483008/v1) lists the supplementary workbook.
 
 Ogunleye A, El-Tony Y, Adegite AA, Igwezeke FO, Mahdi SM, **Mohamed MA**, Orimolade T, Osatoyinbo O. *Exploring lncRNAs as Biomarkers for Monitoring Hepatocellular Carcinoma Immunotherapy Response.* Research Square, version 1, 28 July 2026. [doi:10.21203/rs.3.rs-10483008/v1](https://doi.org/10.21203/rs.3.rs-10483008/v1).
 
