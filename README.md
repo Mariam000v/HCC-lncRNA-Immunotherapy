@@ -31,7 +31,7 @@ This study began as the final project of my HackBio NGS internship, in collabora
 | [Alignment workflow](alignment_workflow.md) | Document reference preparation, indexing, checks for empty BAM files and the recovery process. |
 
 > [!WARNING]
-> These are archival copies from the [original project](https://github.com/Mariam000v/hackbio_internship2025_NGS/tree/5420aeb9b6543e9ce7158e35bbd53e8e1742becd/Final%20Project). Review before running. The retry script and workflow include deletion commands that can remove outputs and logs. The scripts assume specific local paths. The workflow refers to `mapping.sh` in lowercase, while the file is named `Mapping.sh`.
+> The two Bash scripts are archival copies from the [original project](https://github.com/Mariam000v/hackbio_internship2025_NGS/tree/5420aeb9b6543e9ce7158e35bbd53e8e1742becd/Final%20Project). The retry script can delete outputs and logs. Use the [updated workflow](alignment_workflow.md) for input checks and a retry procedure that preserves previous files.
 >
 > The original batch script can report success after a failed job. In the retry script, `((N++))` can trigger an early exit under `set -e` on the first iteration. Check individual STAR logs and outputs before drawing conclusions.
 
