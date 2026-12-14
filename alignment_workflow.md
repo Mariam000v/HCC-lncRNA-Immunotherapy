@@ -1,16 +1,41 @@
-# RNA-seq alignment with STAR
+# RNA-seq alignment for the HCC immunotherapy study
 
-[Study overview](README.md) · [Original mapping script](scripts/Mapping.sh) · [Original retry script](scripts/redo_mapping.sh)
+[Study overview](README.md) · [Mapping script](scripts/Mapping.sh) · [Quality control](#quality-control) · [Troubleshooting](#troubleshooting)
 
-This workflow documents my contribution to the HCC immunotherapy project. I aligned trimmed paired-end RNA-seq reads to the human reference genome (hg38) using STAR and GENCODE v49. The output was a coordinate-sorted BAM file for each sample, ready for gene-level counting after quality review.
+**How did we go from tumor RNA sequencing reads to gene expression measurements?** My part of the study was to align paired-end reads to the human genome. The team then used featureCounts to quantify reads assigned to genes, including long non-coding RNA genes, across 69 tumor samples.
 
-The two Bash scripts preserve the original analysis. This guide adds input checks and a safer recovery procedure that keeps previous outputs and logs intact.
+I used Bash to pair the input files by sample ID, run STAR in parallel and save a separate alignment log for each sample. Keeping the same ID in the FASTQ, BAM and log filenames made it possible to trace an alignment back to its input reads.
 
-## 1. Prepare the working directory
+| Stage | Method | Output |
+| --- | --- | --- |
+| Reference preparation | Build a STAR index using hg38 and GENCODE v49 gene annotations | Indexed genome with annotated splice junctions |
+| Alignment | Map trimmed paired-end reads with STAR, two samples at a time | Coordinate-sorted BAM files |
+| Quality review | Compare the expected samples with the alignment outputs and review STAR metrics | Sample-level evidence for selecting BAMs for counting |
+
+## Quality control
+
+A BAM file can be intact even when relatively few reads map uniquely. File integrity and mapping quality therefore answer different questions.
+
+| Output | What to check |
+| --- | --- |
+| `data/mapping/<ID>_Aligned.sortedByCoord.out.bam` | File presence and basic integrity. `quickcheck` checks the header and end of file, without scanning every record. |
+| `data/mapping/<ID>_Log.final.out` | Input read count, uniquely mapped reads, multimapping and reasons for unmapped reads. Compare across samples to spot outliers. |
+| `results/star_logs/<ID>_STAR.log` | Errors or warnings captured from each alignment job. |
+
+For example, if one sample has a much lower uniquely mapped fraction than the rest of the cohort, compare its multimapping and unmapped read categories with the other samples before deciding whether to realign it.
+
+## Reproducing the alignment
+
+The [original Bash scripts](scripts/) document the study implementation. This guide adds pre-run checks, a samtools integrity check and an isolated retry procedure. These additions are for reuse and are separate from the methods reported in the [preprint](preprint.pdf).
+
+### 1. Prepare the working directory
 
 The original scripts expect the repository at `~/proj_lncRNA_immuno`. Run the blocks in order in **one Bash session**. Each block uses a subshell so a failed check stops that block. Resolve any errors before continuing.
 
 You need STAR, gzip, zcat and samtools. Supply the hg38 FASTA and the matching, uncompressed [GENCODE v49 annotation](https://ftp.ebi.ac.uk/pub/databases/gencode/Gencode_human/release_49/gencode.v49.chr_patch_hapl_scaff.annotation.gtf.gz). Verify that chromosome names and reference sequences match, including any scaffold or alternate sequences used in the annotation. The reference files and reads are external to this repository.
+
+<details>
+<summary>Set paths and check dependencies</summary>
 
 ```bash
 project="$HOME/proj_lncRNA_immuno"
@@ -31,9 +56,14 @@ logs="$project/results/star_logs"
 )
 ```
 
-## 2. Check the read pairs
+</details>
+
+### 2. Check the read pairs
 
 Each sample needs two compressed FASTQ files, for example `S01_1_trimmed.fastq.gz` and `S01_2_trimmed.fastq.gz`. Use simple sample IDs containing letters, digits, dots, underscores or hyphens. The original script assumes paths without spaces.
+
+<details>
+<summary>Verify paired FASTQ files</summary>
 
 ```bash
 (
@@ -53,9 +83,14 @@ Each sample needs two compressed FASTQ files, for example `S01_1_trimmed.fastq.g
 )
 ```
 
-## 3. Build the STAR index once
+</details>
+
+### 3. Build the STAR index once
 
 Skip this step if you already have a compatible index built from the same reference and annotation. The command stops if the index directory already exists.
+
+<details>
+<summary>Generate the STAR index</summary>
 
 ```bash
 (
@@ -70,9 +105,14 @@ Skip this step if you already have a compatible index built from the same refere
 )
 ```
 
-## 4. Align the samples
+</details>
+
+### 4. Align the samples
 
 [Mapping.sh](scripts/Mapping.sh) runs up to two STAR jobs at once with eight threads each. Check that the machine can accommodate both jobs and the human genome index. The following guard prevents a fresh batch from overwriting previous results.
+
+<details>
+<summary>Run the alignment batch</summary>
 
 ```bash
 (
@@ -86,9 +126,14 @@ Skip this step if you already have a compatible index built from the same refere
 )
 ```
 
-## 5. Check every expected output
+</details>
 
-The batch script prints a success message even when a background job fails. Start from the input sample IDs so missing BAMs are detected alongside empty or incomplete files. The check below writes a new report for each run.
+### 5. Check every expected output
+
+Use the input sample IDs as a checklist. The batch completion message alone cannot confirm individual job outcomes. This check records missing, empty or incomplete BAMs in a separate report for each run. Review the [STAR metrics](#quality-control) even when the report is empty.
+
+<details>
+<summary>Check BAM integrity with samtools</summary>
 
 ```bash
 (
@@ -112,15 +157,25 @@ The batch script prints a success message even when a background job fails. Star
 )
 ```
 
-| Output | What to check |
+</details>
+
+## Troubleshooting
+
+Use these checks if an output needs review. They describe possible situations when reusing the workflow.
+
+| Observation | First check |
 | --- | --- |
-| `data/mapping/<ID>_Aligned.sortedByCoord.out.bam` | File presence and basic integrity. `quickcheck` checks the header and end of file, without scanning every record. |
-| `data/mapping/<ID>_Log.final.out` | Input read count, uniquely mapped reads, multimapping and reasons for unmapped reads. Compare across samples to spot outliers. |
-| `results/star_logs/<ID>_STAR.log` | Errors or warnings captured from each alignment job. |
+| No read pairs detected | Compare the filenames with the expected suffixes in step 2 and check the input directory. |
+| STAR cannot load the index | Confirm that the index path, STAR version and reference files match the index build. |
+| A BAM is missing or incomplete | Read the sample’s STAR log and check available disk space and memory before retrying. |
+| Only one sample needs another run | Use the isolated retry below to preserve earlier outputs and logs. |
 
-## 6. Retry one sample without deleting previous results
+> **Before rerunning:** The archived [retry script](scripts/redo_mapping.sh) can remove partial outputs and logs, skip zero-byte BAMs and stop at its first counter increment. Use the procedure below for a new run.
 
-Inspect the logs and fix the cause of failure first. The archived [redo_mapping.sh](scripts/redo_mapping.sh) can delete logs and partial outputs, skip empty BAMs and exit after the first counter increment. Use the isolated retry below instead. Replace `S01` with one ID from the report.
+<details>
+<summary>Retry a single sample in a separate directory</summary>
+
+Use the variables from step 1. Resolve the issue identified in the log, then replace `S01` with the sample ID from the report.
 
 ```bash
 (
@@ -145,3 +200,5 @@ Inspect the logs and fix the cause of failure first. The archived [redo_mapping.
 ```
 
 Review the retry metrics before selecting the BAM for counting. The retry directory is separate, so step 5 will continue to report the original failure. Record the accepted BAM path for each sample and include each sample only once in the count matrix.
+
+</details>
