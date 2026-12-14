@@ -1,47 +1,82 @@
-#!/bin/bash
+#!/usr/bin/env bash
+# Align trimmed paired-end reads with STAR. Run from any working directory.
+set -euo pipefail
+shopt -s nullglob
 
-# Directories
-TRIM_DIR=~/proj_lncRNA_immuno/data/trimmed_reads
-MAP_DIR=~/proj_lncRNA_immuno/data/mapping
-LOG_DIR=~/proj_lncRNA_immuno/results/star_logs
-INDEX=~/proj_lncRNA_immuno/refdata/hg38/STAR_index
+root=${PROJECT_DIR:-"$HOME/proj_lncRNA_immuno"}
+reads="$root/data/trimmed_reads"
+index="$root/refdata/hg38/STAR_index"
+out="$root/data/mapping"
+logs="$root/results/star_logs"
+threads=${THREADS:-8}
+jobs=${PARALLEL_JOBS:-2}
 
-# Number of parallel jobs
-PARALLEL_JOBS=2
-THREADS=8
-
-# Counter for parallel jobs
-count=0
-
-# Loop through trimmed FASTQ files
-for fq1 in $TRIM_DIR/*_1_trimmed.fastq.gz; do
-    fq2=${fq1/_1_trimmed.fastq.gz/_2_trimmed.fastq.gz}
-    sample=$(basename $fq1 | sed 's/_1_trimmed.fastq.gz//')
-
-    echo "Mapping sample: $sample"
-
-    # Run STAR in background and write all logs to LOG_DIR
-    STAR --runThreadN $THREADS \
-         --genomeDir $INDEX \
-         --readFilesIn $fq1 $fq2 \
-         --readFilesCommand zcat \
-         --outFileNamePrefix $MAP_DIR/${sample}_ \
-         --outSAMtype BAM SortedByCoordinate \
-         --outSAMattributes All \
-         --outStd Log > $LOG_DIR/${sample}_STAR.log 2>&1 &
-
-    # Increment counter
-    count=$((count+1))
-
-    # If we reach PARALLEL_JOBS, wait for them to finish
-    if [ $count -ge $PARALLEL_JOBS ]; then
-        wait
-        count=0
-    fi
-
+die() { echo "$*" >&2; exit 1; }
+for tool in STAR zcat samtools; do
+    command -v "$tool" >/dev/null || die "Missing dependency: $tool"
+done
+[[ $threads =~ ^[1-9][0-9]*$ && $jobs =~ ^[1-9][0-9]*$ ]] ||
+    die "THREADS and PARALLEL_JOBS must be positive integers"
+for file in Genome SA SAindex genomeParameters.txt; do
+    [[ -s "$index/$file" ]] || die "Missing STAR index file: $file"
 done
 
-# Wait for any remaining jobs
-wait
+# Validate the whole batch before launching any jobs.
+mkdir -p "$out" "$logs"
+first=("$reads"/*_1_trimmed.fastq.gz)
+second=("$reads"/*_2_trimmed.fastq.gz)
+(( ${#first[@]} > 0 )) || die "No read pairs found in $reads"
+(( ${#first[@]} == ${#second[@]} )) || die "Unequal numbers of mate files"
+samples=()
+for r1 in "${first[@]}"; do
+    name=${r1##*/}
+    id=${name%_1_trimmed.fastq.gz}
+    [[ $id =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || die "Unsupported sample ID: $id"
+    r2="$reads/${id}_2_trimmed.fastq.gz"
+    [[ -s $r1 && -r $r1 && -s $r2 && -r $r2 ]] || die "Check both reads for $id"
+    samples+=("$id")
+done
+existing=("$out"/* "$logs"/*)
+(( ${#existing[@]} == 0 )) || die "Use empty mapping and log directories to protect existing results"
 
-echo "All samples mapped successfully."
+align_sample() {
+    local id=$1
+    local prefix="$out/${id}_"
+    STAR --runThreadN "$threads" \
+         --genomeDir "$index" \
+         --readFilesIn "$reads/${id}_1_trimmed.fastq.gz" "$reads/${id}_2_trimmed.fastq.gz" \
+         --readFilesCommand zcat \
+         --outFileNamePrefix "$prefix" \
+         --outSAMtype BAM SortedByCoordinate \
+         --outSAMattributes All || return 1
+    [[ -s "${prefix}Log.final.out" ]] || return 1
+    samtools quickcheck -v "${prefix}Aligned.sortedByCoord.out.bam"
+}
+
+# Wait for each process separately so one failed alignment cannot go unnoticed.
+pids=()
+batch=()
+failed=0
+wait_for_batch() {
+    local i
+    for i in "${!pids[@]}"; do
+        if wait "${pids[i]}"; then
+            echo "Completed: ${batch[i]}"
+        else
+            echo "Check $logs/${batch[i]}_STAR.log and STAR outputs" >&2
+            failed=1
+        fi
+    done
+    pids=()
+    batch=()
+    if (( failed )); then die "Batch incomplete. Review logs before continuing."; fi
+}
+
+for id in "${samples[@]}"; do
+    align_sample "$id" > "$logs/${id}_STAR.log" 2>&1 &
+    pids+=("$!")
+    batch+=("$id")
+    if (( ${#pids[@]} >= jobs )); then wait_for_batch; fi
+done
+if (( ${#pids[@]} )); then wait_for_batch; fi
+echo "Completed ${#samples[@]} alignments. Review STAR mapping metrics before counting."

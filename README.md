@@ -20,7 +20,7 @@ We asked three questions:
 
 I’m **Mariam A. Mohamed**, a co-author of the preprint. I worked on upstream RNA-seq processing and aligned paired-end reads to the human genome with STAR. My Bash workflow matched read pairs by sample ID, ran two alignments in parallel and saved a separate log for each sample. The resulting coordinate-sorted BAM files were the input for gene-level counting.
 
-[Explore my alignment workflow](alignment_workflow.md) · [View the Bash script](scripts/Mapping.sh) · [Troubleshooting and safe retries](alignment_workflow.md#troubleshooting)
+[Explore my alignment workflow](alignment_workflow.md) · [View the Bash script](scripts/Mapping.sh)
 
 This study began as the final project of my HackBio NGS internship, in collaboration with our mentor and fellow interns. HackBio provided computing resources and technical support. The findings below describe our team’s work.
 
@@ -81,7 +81,7 @@ The team compared lncRNAs that increased in responders with expression in TCGA-L
 
 ## Materials and citation
 
-This repository documents the study and my contribution. It includes the preprint and its two figures. The scripts cover read alignment only. Downstream analysis code, raw reads and supplementary tables are not bundled here. The original study data are linked above. The [preprint page](https://www.researchsquare.com/article/rs-10483008/v1) lists the supplementary workbook.
+This repository documents the study and my contribution. It includes the preprint and its two figures. The alignment script includes additional checks for reuse. Downstream analysis code, raw reads and supplementary tables are not bundled here. The original study data are linked above. The [preprint page](https://www.researchsquare.com/article/rs-10483008/v1) lists the supplementary workbook.
 
 Ogunleye A, El-Tony Y, Adegite AA, Igwezeke FO, Mahdi SM, **Mohamed MA**, Orimolade T, Osatoyinbo O. *Exploring lncRNAs as Biomarkers for Monitoring Hepatocellular Carcinoma Immunotherapy Response.* Research Square, version 1, 28 July 2026. [doi:10.21203/rs.3.rs-10483008/v1](https://doi.org/10.21203/rs.3.rs-10483008/v1).
 
