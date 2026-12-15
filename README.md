@@ -18,7 +18,9 @@ We asked three questions:
 
 ## My contribution
 
-I’m **Mariam A. Mohamed**, a co-author of the preprint. I worked on upstream RNA-seq processing and aligned paired-end reads to the human genome with STAR. My Bash workflow matched read pairs by sample ID, ran two alignments in parallel and saved a separate log for each sample. The resulting coordinate-sorted BAM files were the input for gene-level counting.
+This collaborative study investigated the potential of lncRNAs as biomarkers for monitoring immunotherapy response in hepatocellular carcinoma. As a co-author, I contributed to the computational analysis, particularly RNA-seq processing and alignment, and developed an understanding of the broader biomarker discovery methodology and its biological implications.
+
+I aligned paired-end reads to the human genome with STAR. My Bash workflow matched read pairs by sample ID, ran two alignments in parallel and saved a separate log for each sample. The resulting coordinate-sorted BAM files were the input for gene-level counting.
 
 [Explore my alignment workflow](alignment_workflow.md) · [View the Bash script](scripts/Mapping.sh)
 
